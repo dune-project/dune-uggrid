@@ -5,7 +5,9 @@ SPDX-License-Identifier: LGPL-2.1-or-later
 
 # Master (will become release 2.12)
 
-- ...
+- The maximum number of grid levels is now 31 (levels 0 to 30) instead of 32.
+  With 32 levels, the node counter of a vertex could overflow and lead to
+  a use-after-free when refining and coarsening near level 31.
 
 # Release 2.11
 
