@@ -3249,8 +3249,9 @@ INT NS_DIM_PREFIX DisposeElement (GRID *theGrid, ELEMENT *theElement)
 
   for (j=0; j<EDGES_OF_ELEM(theElement); j++)
   {
-    theEdge=GetEdge(CORNER(theElement,CORNER_OF_EDGE(theElement,j,0)),
-                    CORNER(theElement,CORNER_OF_EDGE(theElement,j,1)));
+    NODE *n0 = CORNER(theElement,CORNER_OF_EDGE(theElement,j,0));
+    NODE *n1 = CORNER(theElement,CORNER_OF_EDGE(theElement,j,1));
+    theEdge=GetEdge(n0,n1);
     ASSERT(theEdge!=NULL);
 
     if (NO_OF_ELEM(theEdge)<1)
@@ -3262,23 +3263,32 @@ INT NS_DIM_PREFIX DisposeElement (GRID *theGrid, ELEMENT *theElement)
       theVertex = MYVERTEX(MIDNODE(theEdge));
       if (VFATHER(theVertex) == theElement) {
                 #ifdef UG_DIM_2
-        theFather = NBELEM(theElement,j);
-        VFATHER(theVertex) = theFather;
-        if (theFather != NULL)
+        ELEMENT *theNewFather = NBELEM(theElement,j);
+        if (theNewFather != nullptr)
         {
-          /* calculate new local coords */
-          int co0,co1;
-
-          /* reconstruct local coordinates of vertex */
-          co0 = CORNER_OF_EDGE(theFather,j,0);
-          co1 = CORNER_OF_EDGE(theFather,j,1);
-
-          /* local coordinates have to be local towards pe */
-          V_DIM_LINCOMB(0.5, LOCAL_COORD_OF_ELEM(theFather,co0),
-                        0.5, LOCAL_COORD_OF_ELEM(theFather,co1),
-                        LCVECT(theVertex));
-          SETONEDGE(theVertex,j);
+          /* the edge generally has a different number in the neighbor:
+             look it up via the local numbers of its corners there */
+          INT co0 = -1, co1 = -1;
+          for (INT k=0; k<CORNERS_OF_ELEM(theNewFather); k++)
+          {
+            if (CORNER(theNewFather,k)==n0) co0 = k;
+            if (CORNER(theNewFather,k)==n1) co1 = k;
+          }
+          const INT nbEdge = (co0>=0 && co1>=0) ? EDGE_WITH_CORNERS(theNewFather,co0,co1) : -1;
+          ASSERT(nbEdge>=0);
+          if (nbEdge<0)
+            theNewFather = nullptr;
+          else
+          {
+            /* reconstruct local coordinates of vertex,
+               local coordinates have to be local towards pe */
+            V_DIM_LINCOMB(0.5, LOCAL_COORD_OF_ELEM(theNewFather,co0),
+                          0.5, LOCAL_COORD_OF_ELEM(theNewFather,co1),
+                          LCVECT(theVertex));
+            SETONEDGE(theVertex,nbEdge);
+          }
         }
+        VFATHER(theVertex) = theNewFather;
                             #endif
                 #ifdef UG_DIM_3
         VFATHER(theVertex) = NULL;
